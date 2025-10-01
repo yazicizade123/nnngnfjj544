@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parola Oyunu</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* Inter fontunu tüm sayfada kullan */
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.3s;
+        }
+        /* Dark Mode Ayarları */
+        .dark body {
+            background-color: #0d1117; /* Koyu arka plan */
+            color: #c9d1d9; /* Açık metin rengi */
+        }
+        .dark #password-input {
+            border: 2px solid #30363d;
+            background-color: #161b22;
+            color: #ffffff;
+        }
+        .dark .modal-content {
+            background-color: #161b22;
+        }
+        .light body {
+            background-color: #f7f7f7;
+            color: #333333;
+        }
+        .light #password-input {
+            border: 2px solid #e0e0e0;
+            background-color: #ffffff;
+            color: #333333;
+        }
+        .light .modal-content {
+            background-color: #ffffff;
+        }
+
+        /* Özel animasyonlu giriş alanı */
+        #password-input {
+            transition: border-color 0.3s ease-in-out, box-shadow 0.3s ease-in-out, background-color 0.3s, color 0.3s, height 0.1s;
+            border-radius: 12px;
+            /* Kullanıcının manüel olarak boyutlandırmasını engeller */
+            resize: none; 
+            /* Scrollbar çıkmasını engellerken otomatik büyümeye izin verir */
+            overflow-y: hidden; 
+        }
+        #password-input:focus {
+            outline: none;
+            border-color: #58a6ff;
+            box-shadow: 0 0 0 4px rgba(88, 166, 255, 0.25);
+        }
+        /* Kural barı geçişi */
+        .rule-item {
+            transition: background-color 0.4s ease-in-out, transform 0.3s ease-in-out, opacity 0.3s ease-in-out;
+        }
+        /* Ayar Butonları */
+        .setting-button {
+            transition: background-color 0.2s, transform 0.1s;
+        }
+        .setting-button:active {
+            transform: scale(0.98);
+        }
+        /* Modal geçişi */
+        .modal-overlay {
+            transition: opacity 0.3s ease-in-out;
+        }
+        /* Tebrikler butonu için özel animasyon */
+        #victory-button {
+            animation: bounce-scale 1.5s infinite;
+        }
+        @keyframes bounce-scale {
+            0%, 20%, 50%, 80%, 100% {
+                transform: translateY(0);
+            }
+            40% {
+                transform: translateY(-10px) scale(1.05);
+            }
+            60% {
+                transform: translateY(-5px);
+            }
+        }
+        #lang-select {
+            appearance: none; /* Varsayılan select stilini kaldır */
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke-width='2' stroke='%23ffffff' class='w-4 h-4'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19.5 8.25l-7.5 7.5-7.5-7.5' /%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 0.5rem center;
+            padding-right: 2rem;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 sm:p-6 flex flex-col items-center">
+
+    <!-- Ana Konteyner -->
+    <div class="w-full max-w-xl">
+
+        <!-- Üst Başlık ve İkonlar -->
+        <header class="flex justify-between items-center mb-6">
+            <h1 id="header-title" class="text-4xl sm:text-5xl font-extrabold tracking-tight">PAROLA</h1>
+            <div class="flex space-x-3">
+                <!-- Sıfırlama Butonu (PNG İKON) -->
+                <button id="reset-button" class="p-3 rounded-full hover:bg-gray-700/50 transition-colors shadow-lg" aria-label="Oyunu Sıfırla">
+                    <img src="assets/reset.png" alt="Sıfırlama İkonu" class="w-6 h-6 dark:invert">
+                </button>
+                <!-- Profil (Ayarlar) Butonu (PNG İKON) -->
+                <button id="settings-button" class="p-3 rounded-full hover:bg-gray-700/50 transition-colors shadow-lg" aria-label="Ayarları Aç">
+                    <img src="assets/settings.png" alt="Ayarlar İkonu" class="w-6 h-6 dark:invert">
+                </button>
+            </div>
+        </header>
+        
+        <!-- Şifre Giriş Alanı (TEXTAREA olarak değiştirildi) -->
+        <div class="mb-8">
+            <label for="password-input" id="input-label" class="block text-sm font-medium mb-2 text-gray-400">Lütfen parolanızı girin.</label>
+            <textarea 
+                id="password-input" 
+                rows="1" 
+                class="w-full p-4 text-lg rounded-xl placeholder-gray-500 shadow-xl"
+                placeholder="Şifrenizi buraya yazın..."
+                autocomplete="off"
+            ></textarea>
+        </div>
+
+        <!-- Kural Listesi -->
+        <div id="rules-container" class="space-y-3">
+            <!-- Kurallar buraya JS ile yüklenecek -->
+        </div>
+    </div>
+
+    <!-- 1. Reset Onay Modal'ı -->
+    <div id="reset-modal" class="fixed inset-0 bg-black/70 modal-overlay items-center justify-center p-4 z-50 hidden">
+        <div class="modal-content p-6 rounded-xl shadow-2xl w-full max-w-sm">
+            <h3 id="reset-title" class="text-xl font-bold mb-4">Oyunu Sıfırla</h3>
+            <p id="reset-msg" class="mb-6 text-gray-400">Tüm ilerlemeniz kaybolacak. Oyunu sıfırlamak istediğinizden emin misiniz?</p>
+            <div class="flex justify-end space-x-3">
+                <button id="cancel-reset" class="px-4 py-2 rounded-lg font-semibold bg-gray-600 hover:bg-gray-700 transition-colors setting-button">Vazgeç</button>
+                <button id="confirm-reset" class="px-4 py-2 rounded-lg font-semibold bg-red-700 hover:bg-red-800 transition-colors setting-button">Sıfırla</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Ayarlar Modal'ı -->
+    <div id="settings-modal" class="fixed inset-0 bg-black/70 modal-overlay items-center justify-center p-4 z-40 hidden">
+        <div class="modal-content p-6 rounded-xl shadow-2xl w-full max-w-sm">
+            <div class="flex justify-between items-center mb-6">
+                <h3 id="settings-title" class="text-2xl font-bold">Ayarlar</h3>
+                <button id="close-settings" class="p-2 rounded-full hover:bg-gray-700/50 transition-colors" aria-label="Ayarları Kapat">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            
+            <div class="space-y-4">
+                <!-- Dil Seçimi -->
+                <div class="flex justify-between items-center p-3 rounded-lg bg-gray-800/50">
+                    <span id="lang-label">Dil Seçimi</span>
+                    <select id="lang-select" class="px-3 py-1.5 rounded-full bg-gray-700 hover:bg-gray-600 font-semibold text-white cursor-pointer">
+                        <!-- Seçenekler JS ile yüklenecek -->
+                    </select>
+                </div>
+
+                <!-- Tema Ayarı -->
+                <div class="flex justify-between items-center p-3 rounded-lg bg-gray-800/50">
+                    <span id="theme-label">Açık Tema / Koyu Tema</span>
+                    <button id="theme-toggle" class="setting-button px-3 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 font-semibold text-white">
+                        Koyu
+                    </button>
+                </div>
+
+                <!-- Ses Ayarı (Tık sesini yönetir) -->
+                <div class="flex justify-between items-center p-3 rounded-lg bg-gray-800/50">
+                    <span id="sounds-label">Sesler</span>
+                    <button id="sound-toggle" data-state="on" class="setting-button px-3 py-1.5 rounded-full bg-green-600 hover:bg-green-700 font-semibold text-white">
+                        Açık
+                    </button>
+                </div>
+
+                <!-- Müzik Ayarı (Dummy) -->
+                <div class="flex justify-between items-center p-3 rounded-lg bg-gray-800/50">
+                    <span id="music-label">Müzik</span>
+                    <button id="music-toggle" data-state="on" class="setting-button px-3 py-1.5 rounded-full bg-green-600 hover:bg-green-700 font-semibold text-white">
+                        Açık
+                    </button>
+                </div>
+
+                <!-- Bize Ulaşın -->
+                <a id="contact-button" href="mailto:oyun_destek@parolaoyunu.com" class="block w-full text-center setting-button p-3 rounded-lg bg-gray-700 hover:bg-gray-600 font-semibold">
+                    Bize Ulaşın
+                </a>
+
+                <!-- Şartlar ve Gizlilik -->
+                <button id="terms-button" class="block w-full text-center setting-button p-3 rounded-lg bg-gray-700 hover:bg-gray-600 font-semibold">
+                    Şartlar ve Gizlilik
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Şartlar ve Gizlilik Modal'ı -->
+    <div id="terms-modal" class="fixed inset-0 bg-black/70 modal-overlay items-center justify-center p-4 z-50 hidden">
+        <div class="modal-content p-6 rounded-xl shadow-2xl w-full max-w-lg h-3/4 flex flex-col">
+            <div class="flex justify-between items-center mb-4">
+                <h3 id="terms-title" class="text-xl font-bold">Şartlar ve Gizlilik</h3>
+                <button id="close-terms" class="p-2 rounded-full hover:bg-gray-700/50 transition-colors" aria-label="Şartları Kapat">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="overflow-y-auto p-2">
+                <p id="terms-text" class="text-gray-400">
+                    Burada oyunun kullanım şartları, gizlilik politikası ve veri kullanımı hakkında detaylı bilgiler yer alacaktır. 
+                    Bu, mobil uygulamanız için yasal olarak önemli bir bölümdür. 
+                    Şimdilik yer tutucu metin olarak kullanılıyor.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. TEBRİKLER/ZAFER Modal'ı (Yeni Eklendi) -->
+    <div id="victory-modal" class="fixed inset-0 bg-black/80 modal-overlay items-center justify-center p-4 z-50 hidden">
+        <div class="modal-content p-8 rounded-2xl shadow-2xl w-full max-w-sm text-center transform transition-transform duration-500 scale-100">
+            <!-- Yıldız Simgesi -->
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-20 h-20 mx-auto mb-4 text-yellow-400">
+                <path fill-rule="evenodd" d="M10.788 3.21c.44-.91 1.63-.91 2.07 0l2.22 4.54a1.5 1.5 0 001.12.82l5.01.73c1.01.15 1.41 1.35.68 2.06l-3.62 3.53a1.5 1.5 0 00-.43 1.34l.85 5.01c.17 1.01-.86 1.78-1.76 1.32l-4.48-2.36a1.5 1.5 0 00-1.39 0l-4.48 2.36c-.9.46-1.93-.31-1.76-1.32l.85-5.01a1.5 1.5 0 00-.43-1.34L3.06 11.36c-.73-.71-.33-1.91.68-2.06l5.01-.73a1.5 1.5 0 001.12-.82l2.22-4.54z" clip-rule="evenodd" />
+            </svg>
+
+            <h3 id="victory-title" class="text-3xl font-extrabold mb-3 text-green-500">TEBRİKLER!</h3>
+            <p id="victory-message" class="mb-6 text-gray-300">
+                Parolanız, **30/30** kuralın tamamına uyuyor! Oyunun ilk seviyesini başarıyla tamamladınız.
+            </p>
+            <p id="victory-sub" class="mb-8 text-sm text-yellow-300">
+                Merak etmeyin, güncellemeler ile daha fazla kural (level) eklenecek!
+            </p>
+
+            <button id="victory-button" onclick="resetGame()" class="px-6 py-3 rounded-full font-bold text-lg bg-green-600 hover:bg-green-700 transition-all shadow-xl setting-button">
+                Yeni Oyuna Başla
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const passwordInput = document.getElementById('password-input');
+        const rulesContainer = document.getElementById('rules-container');
+        const htmlElement = document.documentElement;
+        
+        // --- Ses Dosyası Yolları ---
+        const SOUND_PATHS = {
+            click: 'sounds/click.mp3',      // Buton tıklamaları için
+            type: 'sounds/type.wav',        // Karakter yazma
+            delete: 'sounds/delete.wav',    // Karakter silme
+            unlock: 'sounds/unlock.wav'     // Yeni kural açılma
+        };
+
+        // --- Müzik Nesnesi ---
+        // Arka plan müziği için tek bir Audio nesnesi oluşturulur.
+        let backgroundMusic = null; 
+
+        // UI Elementleri için ID'ler
+        const uiElements = {
+            'header-title': 'title',
+            'input-label': 'label',
+            'reset-title': 'reset_title',
+            'reset-msg': 'reset_msg',
+            'cancel-reset': 'cancel',
+            'confirm-reset': 'reset',
+            'settings-title': 'settings_title',
+            'theme-label': 'theme_label',
+            'sounds': 'sounds',
+            'music': 'music',
+            'contact-button': 'contact',
+            'terms-button': 'terms_title',
+            'terms-title': 'terms_title',
+            'terms-text': 'terms_text',
+            'victory-title': 'victory_title',
+            'victory-sub': 'victory_sub',
+            'victory-button': 'new_game',
+            'lang-label': 'lang_label'
+        };
+
+        // Modal elementleri
+        const settingsModal = document.getElementById('settings-modal');
+        const resetButton = document.getElementById('reset-button');
+        const resetModal = document.getElementById('reset-modal');
+        const termsModal = document.getElementById('terms-modal');
+        const victoryModal = document.getElementById('victory-modal'); 
+
+        // Ayar butonları
+        const settingsButton = document.getElementById('settings-button');
+        const closeSettingsButton = document.getElementById('close-settings');
+        const themeToggle = document.getElementById('theme-toggle');
+        const soundToggle = document.getElementById('sound-toggle');
+        const musicToggle = document.getElementById('music-toggle'); // Müzik butonu
+        const termsButton = document.getElementById('terms-button');
+        const closeTermsButton = document.getElementById('close-terms');
+        const langSelect = document.getElementById('lang-select');
+        
+        let currentLang = 'tr'; // Varsayılan dil
+        let maxActiveRuleId = 1; // En son etkinleştirilen kuralın ID'si.
+        let ruleStatuses = {}; // Kuralların geçerlilik durumunu (true/false) tutar
+        let lastPasswordValueLength = 0; // Karakter yazma/silme sesleri için son parola uzunluğunu tutar
+
+        // --- Çeviri Verisi ---
+        const translations = {
+            'tr': {
+                // UI
+                'title': 'PAROLA', 'label': 'Lütfen parolanızı girin.', 'placeholder': 'Şifrenizi buraya yazın...',
+                'reset_title': 'Oyunu Sıfırla', 'reset_msg': 'Tüm ilerlemeniz kaybolacak. Oyunu sıfırlamak istediğinizden emin misiniz?',
+                'cancel': 'Vazgeç', 'reset': 'Sıfırla', 'settings_title': 'Ayarlar', 'close': 'Kapat',
+                'theme_label': 'Açık Tema / Koyu Tema', 'dark': 'Koyu', 'light': 'Açık',
+                'sounds': 'Sesler', 'music': 'Müzik', 'contact': 'Bize Ulaşın', 'terms_title': 'Şartlar ve Gizlilik',
+                'terms_text': 'Burada oyunun kullanım şartları, gizlilik politikası ve veri kullanımı hakkında detaylı bilgiler yer alacaktır. Bu, mobil uygulamanız için yasal olarak önemli bir bölümdür. Şimdilik yer tutucu metin olarak kullanılıyor.',
+                'victory_title': 'TEBRİKLER!', 'victory_sub': 'Merak etmeyin, güncellemeler ile daha fazla kural (level) eklenecek!',
+                'new_game': 'Yeni Oyuna Başla', 'lang_label': 'Dil Seçimi', 'on': 'Açık', 'off': 'Kapalı',
+                // Rules
+                'rule_1': "En az 5 karakter uzunluğunda olmalı.", 'rule_2': "En az 1 büyük harf içermeli.", 
+                'rule_3': "En az 1 rakam içermeli.", 'rule_4': "En az 1 özel karakter içermeli. (!@#$%^&*...)",
+                'rule_5': "Minimum uzunluk 10 karakter olmalı.", 'rule_6': "Parola bir emoji içermelidir.",
+                'rule_7': "İlk karakter bir harf olmak zorunda.", 'rule_8': "Paroladaki rakamların toplamı 45 olmalıdır.",
+                'rule_9': "Parolada bir Amerika eyaletinin adı bulunmalıdır.", 'rule_10': "Parolada bir roma rakamı bulunmalıdır. (I, V, X, L, C, D, M)",
+                'rule_11': "Paroladaki son karakter bir rakam olmak zorunda.", 'rule_12': "Roma rakamlarının toplamı en az 50 olmalı.",
+                'rule_13': "Parola periyodik tablodan iki harfli bir sembol içermelidir.", 'rule_14': "Parola Latin alfabesinde yer alan bir tane ligatür harf içermelidir. (ör: æ, œ, ß)",
+                'rule_15': "Parola bir artık yıl (4 basamaklı) içermelidir.", 'rule_16': "Paroladaki tüm sesli harfler büyük olmalıdır.", 
+                'rule_17': "Parolanızın biraz proteine ihtiyacı var. (Protein emojisi içermeli)", 'rule_18': "Parolada en az üç boşluk bulunmalıdır.",
+                'rule_19': "Parolanızda, parolanızın uzunluğu sayı ile (rakam) yazmalıdır. (örn. 35 karakter ise '35' içermeli)", 'rule_20': "Parola pi rakamının ilk 4 hanesini içermelidir. (3141)",
+                'rule_21': "Parolanız, (cos²(80°) + 5·sin²(80°) – 3) / cos(50°) sorusunun cevabını içermelidir. (Cevap: cosec(20))", 'rule_22': "Parolanızın uzunluğu asal sayı olmalıdır.",
+                'rule_23': "Parolanızda hiçbir karakter ardışık 3 kez tekrarlanamaz (örn. aaa yasak).", 'rule_24': "Parolanızdaki büyük harflerin sayısı küçük harflerin sayısından az olamaz. (Büyük Harf $\\ge$ Küçük Harf)",
+                'rule_25': "Parolanızdaki sayıların sayısı, 3 ile tam bölünmelidir.", 'rule_26': "Parolanızın ortasındaki karakter veya karakterler harf olmalıdır.",
+                'rule_27': "Parolanızda hem Türkçe'de hem de Almanca'da bulunan bir harf olmalıdır. (ö, Ö, ü, Ü)", 'rule_28': "Parolada 7'den büyük rakam olamaz. (Yani 8 veya 9 yok)",
+                'rule_29': "Paroladaki çift rakamların toplamı tek rakamların toplamından fazla olmalı.", 'rule_30': "Parolada Sanskritçe, Sanskrit yazmalı. (Cevap: संस्कृत)",
+            },
+            'en': {
+                // UI
+                'title': 'PASSWORD', 'label': 'Please enter your password.', 'placeholder': 'Type your password here...',
+                'reset_title': 'Reset Game', 'reset_msg': 'All your progress will be lost. Are you sure you want to reset the game?',
+                'cancel': 'Cancel', 'reset': 'Reset', 'settings_title': 'Settings', 'close': 'Close',
+                'theme_label': 'Light Theme / Dark Theme', 'dark': 'Dark', 'light': 'Light',
+                'sounds': 'Sounds', 'music': 'Music', 'contact': 'Contact Us', 'terms_title': 'Terms and Privacy',
+                'terms_text': 'Detailed information about the game\'s terms of use, privacy policy, and data usage will be placed here. This is a legally important section for your mobile application. It is currently being used as placeholder text.',
+                'victory_title': 'CONGRATULATIONS!', 'victory_sub': 'Don\'t worry, more rules (levels) will be added with updates!',
+                'new_game': 'Start New Game', 'lang_label': 'Language Selection', 'on': 'On', 'off': 'Off',
+                // Rules
+                'rule_1': "Must be at least 5 characters long.", 'rule_2': "Must contain at least 1 uppercase letter.",
+                'rule_3': "Must contain at least 1 number.", 'rule_4': "Must contain at least 1 special character. (!@#$%^&*...)",
+                'rule_5': "Minimum length must be 10 characters.", 'rule_6': "The password must contain an emoji.",
+                'rule_7': "The first character must be a letter.", 'rule_8': "The sum of the digits in the password must be 45.",
+                'rule_9': "The password must contain the name of a US state.", 'rule_10': "The password must contain a Roman numeral. (I, V, X, L, C, D, M)",
+                'rule_11': "The last character in the password must be a digit.", 'rule_12': "The sum of Roman numerals must be at least 50.",
+                'rule_13': "The password must contain a two-letter symbol from the periodic table.", 'rule_14': "The password must contain one ligature letter from the Latin alphabet. (e.g.: æ, œ, ß)",
+                'rule_15': "The password must contain a leap year (4 digits).", 'rule_16': "All vowels in the password must be uppercase.",
+                'rule_17': "Your password needs some protein. (Must contain a protein emoji)", 'rule_18': "The password must contain at least three spaces.",
+                'rule_19': "Your password must contain its length as a number (digit). (e.g., if 35 characters, must contain '35')", 'rule_20': "The password must contain the first 4 digits of pi. (3141)",
+                'rule_21': "Your password must contain the answer to the question: (cos²(80°) + 5·sin²(80°) – 3) / cos(50°). (Answer: cosec(20))", 'rule_22': "The length of your password must be a prime number.",
+                'rule_23': "No character in your password can repeat 3 consecutive times (e.g., aaa is forbidden).", 'rule_24': "The number of uppercase letters in your password cannot be less than the number of lowercase letters. (Uppercase $\\ge$ Lowercase)",
+                'rule_25': "The number of digits in your password must be divisible by 3.", 'rule_26': "The middle character or characters of your password must be a letter.",
+                'rule_27': "Your password must contain a letter found in both Turkish and German. (ö, Ö, ü, Ü)", 'rule_28': "The password cannot contain a digit greater than 7. (No 8 or 9)",
+                'rule_29': "The sum of even digits in the password must be greater than the sum of odd digits.", 'rule_30': "The password must contain Sanskrit written in Sanskrit. (Answer: संस्कृत)",
+            },
+            'de': {
+                // UI
+                'title': 'PASSWORT', 'label': 'Bitte geben Sie Ihr Passwort ein.', 'placeholder': 'Geben Sie Ihr Passwort hier ein...',
+                'reset_title': 'Spiel zurücksetzen', 'reset_msg': 'Ihr gesamter Fortschritt geht verloren. Sind Sie sicher, dass Sie das Spiel zurücksetzen möchten?',
+                'cancel': 'Abbrechen', 'reset': 'Zurücksetzen', 'settings_title': 'Einstellungen', 'close': 'Schließen',
+                'theme_label': 'Helles Design / Dunkles Design', 'dark': 'Dunkel', 'light': 'Hell',
+                'sounds': 'Töne', 'music': 'Musik', 'contact': 'Kontakt', 'terms_title': 'Bedingungen und Datenschutz',
+                'terms_text': 'Detaillierte Informationen zu den Nutzungsbedingungen, der Datenschutzrichtlinie und der Datennutzung des Spiels werden hier platziert. Dies ist ein rechtlich wichtiger Abschnitt für Ihre mobile Anwendung. Er wird derzeit als Platzhaltertext verwendet.',
+                'victory_title': 'HERZLICHEN GLÜCKWUNSCH!', 'victory_sub': 'Keine Sorge, weitere Regeln (Level) werden mit Updates hinzugefügt!',
+                'new_game': 'Neues Spiel starten', 'lang_label': 'Sprachauswahl', 'on': 'An', 'off': 'Aus',
+                // Rules
+                'rule_1': "Muss mindestens 5 Zeichen lang sein.", 'rule_2': "Muss mindestens 1 Großbuchstaben enthalten.",
+                'rule_3': "Muss mindestens 1 Ziffer enthalten.", 'rule_4': "Muss mindestens 1 Sonderzeichen enthalten. (!@#$%^&*...)",
+                'rule_5': "Die Mindestlänge muss 10 Zeichen betragen.", 'rule_6': "Das Passwort muss ein Emoji enthalten.",
+                'rule_7': "Das erste Zeichen muss ein Buchstabe sein.", 'rule_8': "Die Summe der Ziffern im Passwort muss 45 betragen.",
+                'rule_9': "Das Passwort muss den Namen eines US-Bundesstaates enthalten.", 'rule_10': "Das Passwort muss eine römische Ziffer enthalten. (I, V, X, L, C, D, M)",
+                'rule_11': "Das letzte Zeichen im Passwort muss eine Ziffer sein.", 'rule_12': "Die Summe der römischen Ziffern muss mindestens 50 betragen.",
+                'rule_13': "Das Passwort muss ein zweibuchstabiges Symbol aus dem Periodensystem enthalten.", 'rule_14': "Das Passwort muss einen Ligaturbuchstaben aus dem lateinischen Alphabet enthalten. (z.B.: æ, œ, ß)",
+                'rule_15': "Das Passwort muss ein Schaltjahr (4-stellig) enthalten.", 'rule_16': "Alle Vokale im Passwort müssen großgeschrieben werden.",
+                'rule_17': "Ihr Passwort braucht etwas Protein. (Muss ein Protein-Emoji enthalten)", 'rule_18': "Das Passwort muss mindestens drei Leerzeichen enthalten.",
+                'rule_19': "Ihr Passwort muss seine Länge als Zahl (Ziffer) enthalten. (z.B. wenn 35 Zeichen, muss '35' enthalten)", 'rule_20': "Das Passwort muss die ersten 4 Ziffern von Pi enthalten. (3141)",
+                'rule_21': "Ihr Passwort muss die Antwort auf die Frage enthalten: (cos²(80°) + 5·sin²(80°) – 3) / cos(50°). (Antwort: cosec(20))", 'rule_22': "Die Länge Ihres Passworts muss eine Primzahl sein.",
+                'rule_23': "Kein Zeichen in Ihrem Passwort darf sich 3-mal hintereinander wiederholen (z.B. aaa ist verboten).", 'rule_24': "Die Anzahl der Großbuchstaben in Ihrem Passwort darf nicht geringer sein als die Anzahl der Kleinbuchstaben. (Großbuchstaben $\\ge$ Kleinbuchstaben)",
+                'rule_25': "Die Anzahl der Ziffern in Ihrem Passwort muss durch 3 teilbar sein.", 'rule_26': "Das mittlere Zeichen oder die mittleren Zeichen Ihres Passworts müssen ein Buchstabe sein.",
+                'rule_27': "Ihr Passwort muss einen Buchstaben enthalten, der sowohl im Türkischen als auch im Deutschen vorkommt. (ö, Ö, ü, Ü)", 'rule_28': "Das Passwort darf keine Ziffer enthalten, die größer als 7 ist. (Keine 8 oder 9)",
+                'rule_29': "Die Summe der geraden Ziffern im Passwort muss größer sein als die Summe der ungeraden Ziffern.", 'rule_30': "Das Passwort muss Sanskrit in Sanskrit enthalten. (Antwort: संस्कृत)",
+            },
+            'fr': {
+                // UI
+                'title': 'MOT DE PASSE', 'label': 'Veuillez entrer votre mot de passe.', 'placeholder': 'Tapez votre mot de passe ici...',
+                'reset_title': 'Réinitialiser le Jeu', 'reset_msg': 'Toute votre progression sera perdue. Êtes-vous sûr de vouloir réinitialiser le jeu?',
+                'cancel': 'Annuler', 'reset': 'Réinitialiser', 'settings_title': 'Paramètres', 'close': 'Fermer',
+                'theme_label': 'Thème Clair / Thème Sombre', 'dark': 'Sombre', 'light': 'Clair',
+                'sounds': 'Sons', 'music': 'Musique', 'contact': 'Nous Contacter', 'terms_title': 'Conditions et Confidentialité',
+                'terms_text': 'Des informations détaillées sur les conditions d\'utilisation, la politique de confidentialité et l\'utilisation des données du jeu seront placées ici. Ceci est une section légalement importante pour votre application mobile. Elle est actuellement utilisée comme texte de remplacement.',
+                'victory_title': 'FÉLICITATIONS!', 'victory_sub': 'Ne vous inquiétez pas, d\'autres règles (niveaux) seront ajoutées avec les mises à jour!',
+                'new_game': 'Commencer une Nouvelle Partie', 'lang_label': 'Sélection de la Langue', 'on': 'Activé', 'off': 'Désactivé',
+                // Rules
+                'rule_1': "Doit contenir au moins 5 caractères.", 'rule_2': "Doit contenir au moins 1 lettre majuscule.",
+                'rule_3': "Doit contenir au moins 1 chiffre.", 'rule_4': "Doit contenir au moins 1 caractère spécial. (!@#$%^&*...)",
+                'rule_5': "La longueur minimale doit être de 10 caractères.", 'rule_6': "Le mot de passe doit contenir un emoji.",
+                'rule_7': "Le premier caractère doit être une lettre.", 'rule_8': "La somme des chiffres dans le mot de passe doit être 45.",
+                'rule_9': "Le mot de passe doit contenir le nom d\'un état américain.", 'rule_10': "Le mot de passe doit contenir un chiffre romain. (I, V, X, L, C, D, M)",
+                'rule_11': "Le dernier caractère du mot de passe doit être un chiffre.", 'rule_12': "La somme des chiffres romains doit être d\'au moins 50.",
+                'rule_13': "Le mot de passe doit contenir un symbole de deux lettres du tableau périodique.", 'rule_14': "Le mot de passe doit contenir une ligature de l\'alphabet latin. (ex: æ, œ, ß)",
+                'rule_15': "Le mot de passe doit contenir une année bissextile (4 chiffres).", 'rule_16': "Toutes les voyelles du mot de passe doivent être en majuscules.",
+                'rule_17': "Votre mot de passe a besoin de protéines. (Doit contenir un emoji de protéine)", 'rule_18': "Le mot de passe doit contenir au moins trois espaces.",
+                'rule_19': "Votre mot de passe doit contenir sa longueur sous forme de nombre (chiffre). (ex: si 35 caractères, doit contenir '35')", 'rule_20': "Le mot de passe doit contenir les 4 premières décimales de Pi. (3141)",
+                'rule_21': "Votre mot de passe doit contenir la réponse à la question: (cos²(80°) + 5·sin²(80°) – 3) / cos(50°). (Réponse: cosec(20))", 'rule_22': "La longueur de votre mot de passe doit être un nombre premier.",
+                'rule_23': "Aucun caractère de votre mot de passe ne peut se répéter 3 fois consécutivement (ex: aaa est interdit).", 'rule_24': "Le nombre de lettres majuscules dans votre mot de passe ne peut pas être inférieur au nombre de lettres minuscules. (Majuscule $\\ge$ Minuscule)",
+                'rule_25': "Le nombre de chiffres dans votre mot de passe doit être divisible par 3.", 'rule_26': "Le caractère ou les caractères du milieu de votre mot de passe doivent être une lettre.",
+                'rule_27': "Votre mot de passe doit contenir une lettre présente en turc et en allemand. (ö, Ö, ü, Ü)", 'rule_28': "Le mot de passe ne peut contenir aucun chiffre supérieur à 7. (Pas de 8 ou 9)",
+                'rule_29': "La somme des chiffres pairs du mot de passe doit être supérieure à la somme des chiffres impairs.", 'rule_30': "Le mot de passe doit contenir le mot Sanskrit écrit en Sanskrit. (Réponse: संस्कृत)",
+            },
+            'it': {
+                // UI
+                'title': 'PASSWORD', 'label': 'Per favore, inserisci la tua password.', 'placeholder': 'Digita la tua password qui...',
+                'reset_title': 'Reinizializza Gioco', 'reset_msg': 'Tutti i tuoi progressi andranno persi. Sei sicuro di voler reinizializza il gioco?',
+                'cancel': 'Annulla', 'reset': 'Reinizializza', 'settings_title': 'Impostazioni', 'close': 'Chiudi',
+                'theme_label': 'Tema Chiaro / Tema Scuro', 'dark': 'Scuro', 'light': 'Chiaro',
+                'sounds': 'Suoni', 'music': 'Musica', 'contact': 'Contattaci', 'terms_title': 'Termini e Privacy',
+                'terms_text': 'Informazioni dettagliate sui termini di utilizzo del gioco, sulla politica sulla privacy e sull\'uso dei dati verranno inserite qui. Questa è una sezione legalmente importante per la tua applicazione mobile. Attualmente è utilizzata come testo segnaposto.',
+                'victory_title': 'CONGRATULAZIONI!', 'victory_sub': 'Non preoccuparti, verranno aggiunte altre regole (livelli) con gli aggiornamenti!',
+                'new_game': 'Inizia Nuova Partita', 'lang_label': 'Selezione Lingua', 'on': 'Attivo', 'off': 'Spento',
+                // Rules
+                'rule_1': "Deve essere lungo almeno 5 caratteri.", 'rule_2': "Deve contenere almeno 1 lettera maiuscola.",
+                'rule_3': "Deve contenere almeno 1 cifra.", 'rule_4': "Deve contenere almeno 1 carattere speciale. (!@#$%^&*...)",
+                'rule_5': "La lunghezza minima deve essere di 10 caratteri.", 'rule_6': "La password deve contenere un'emoji.",
+                'rule_7': "Il primo carattere deve essere una lettera.", 'rule_8': "La somma delle cifre nella password deve essere 45.",
+                'rule_9': "La password deve contenere il nome di uno stato USA.", 'rule_10': "La password deve contenere un numero romano. (I, V, X, L, C, D, M)",
+                'rule_11': "L'ultimo carattere della password deve essere una cifra.", 'rule_12': "La somma dei numeri romani deve essere almeno 50.",
+                'rule_13': "La password deve contenere un simbolo di due lettere dalla tavola periodica.", 'rule_14': "La password deve contenere una lettera legata dall'alfabeto latino. (es: æ, œ, ß)",
+                'rule_15': "La password deve contenere un anno bisestile (4 cifre).", 'rule_16': "Tutte le vocali nella password devono essere in maiuscolo.",
+                'rule_17': "La tua password ha bisogno di proteine. (Deve contenere un'emoji di proteina)", 'rule_18': "La password deve contenere almeno tre spazi.",
+                'rule_19': "La tua password deve contenere la sua lunghezza come numero (cifra). (es: se 35 caratteri, deve contenere '35')", 'rule_20': "La password deve contenere le prime 4 cifre di Pi. (3141)",
+                'rule_21': "La tua password deve contenere la risposta alla domanda: (cos²(80°) + 5·sin²(80°) – 3) / cos(50°). (Risposta: cosec(20))", 'rule_22': "La lunghezza della tua password deve essere un numero primo.",
+                'rule_23': "Nessun carattere nella tua password può ripetersi 3 volte consecutive (es: aaa è proibito).", 'rule_24': "Il numero di lettere maiuscole nella tua password non può essere inferiore al numero di lettere minuscole. (Maiuscola $\\ge$ Minuscola)",
+                'rule_25': "Il numero di cifre nella tua password deve essere divisibile per 3.", 'rule_26': "Il carattere o i caratteri centrali della tua password devono essere una lettera.",
+                'rule_27': "La tua password deve contenere una lettera presente sia in turco che in tedesco. (ö, Ö, ü, Ü)", 'rule_28': "La password non può contenere cifre maggiori di 7. (Niente 8 o 9)",
+                'rule_29': "La somma delle cifre pari nella password deve essere maggiore della somma delle cifre dispari.", 'rule_30': "La password deve contenere il Sanscrito scritto in Sanscrito. (Risposta: संस्कृत)",
+            },
+            'es': {
+                // UI
+                'title': 'CONTRASEÑA', 'label': 'Por favor, ingrese su contraseña.', 'placeholder': 'Escriba su contraseña aquí...',
+                'reset_title': 'Reiniciar Juego', 'reset_msg': 'Todo tu progreso se perderá. ¿Estás seguro de que quieres reiniciar el juego?',
+                'cancel': 'Cancelar', 'reset': 'Reiniciar', 'settings_title': 'Ajustes', 'close': 'Cerrar',
+                'theme_label': 'Tema Claro / Tema Oscuro', 'dark': 'Oscuro', 'light': 'Claro',
+                'sounds': 'Sonidos', 'music': 'Música', 'contact': 'Contáctanos', 'terms_title': 'Términos y Privacidad',
+                'terms_text': 'Aquí se colocará información detallada sobre los términos de uso, la política de privacidad y el uso de datos del juego. Esta es una sección legalmente importante para su aplicación móvil. Actualmente se utiliza como texto de marcador de posición.',
+                'victory_title': '¡FELICIDADES!', 'victory_sub': 'No te preocupes, se añadirán más reglas (niveles) con las actualizaciones!',
+                'new_game': 'Comenzar Nuevo Juego', 'lang_label': 'Selección de Idioma', 'on': 'Activado', 'off': 'Desactivado',
+                // Rules
+                'rule_1': "Debe tener al menos 5 caracteres de longitud.", 'rule_2': "Debe contener al menos 1 letra mayúscula.",
+                'rule_3': "Debe contener al menos 1 dígito.", 'rule_4': "Debe contener al menos 1 carácter especial. (!@#$%^&*...)",
+                'rule_5': "La longitud mínima debe ser de 10 caracteres.", 'rule_6': "La contraseña debe contener un emoji.",
+                'rule_7': "El primer carácter debe ser una letra.", 'rule_8': "La suma de los dígitos en la contraseña debe ser 45.",
+                'rule_9': "La contraseña debe contener el nombre de un estado de EE. UU.", 'rule_10': "La contraseña debe contener un número romano. (I, V, X, L, C, D, M)",
+                'rule_11': "El último carácter de la contraseña debe ser un dígito.", 'rule_12': "La suma de los números romanos debe ser de al menos 50.",
+                'rule_13': "La contraseña debe contener un símbolo de dos letras de la tabla periódica.", 'rule_14': "La contraseña debe contener una letra ligada del alfabeto latino. (ej: æ, œ, ß)",
+                'rule_15': "La contraseña debe contener un año bisiesto (4 dígitos).", 'rule_16': "Todas las vocales de la contraseña deben estar en mayúsculas.",
+                'rule_17': "Tu contraseña necesita algo de proteína. (Debe contener un emoji de proteína)", 'rule_18': "La contraseña debe contener al menos tres espacios.",
+                'rule_19': "Tu contraseña debe contener su longitud como número (dígito). (ej: si 35 caracteres, debe contener '35')", 'rule_20': "La contraseña debe contener los primeros 4 dígitos de Pi. (3141)",
+                'rule_21': "Tu contraseña debe contener la respuesta a la pregunta: (cos²(80°) + 5·sin²(80°) – 3) / cos(50°). (Respuesta: cosec(20))", 'rule_22': "La longitud de tu contraseña debe ser un número primo.",
+                'rule_23': "Ningún carácter de tu contraseña puede repetirse 3 veces consecutivas (ej: aaa está prohibido).", 'rule_24': "El número de letras majuscules en tu contraseña no puede ser menor que el número de letras minúsculas. (Majuscule $\\ge$ Minuscule)",
+                'rule_25': "El número de dígitos en tu contraseña debe ser divisible por 3.", 'rule_26': "El carácter o los caracteres centrales de tu contraseña deben ser una letra.",
+                'rule_27': "Tu contraseña debe contener una letra que se encuentre tanto en turco como en alemán. (ö, Ö, ü, Ü)", 'rule_28': "La contraseña no puede contener ningún dígito mayor que 7. (No 8 o 9)",
+                'rule_29': "La suma de los dígitos pares de la contraseña debe ser mayor que la suma de los dígitos impares.", 'rule_30': "La contraseña debe contener Sánscrito escrito en Sánscrito. (Respuesta: संस्कृत)",
+            },
+            'zh': {
+                // UI
+                'title': '密碼', 'label': '請輸入您的密碼。', 'placeholder': '在這裡輸入您的密碼...',
+                'reset_title': '重置遊戲', 'reset_msg': '您所有的進度都將丟失。您確定要重置遊戲嗎？',
+                'cancel': '取消', 'reset': '重置', 'settings_title': '設置', 'close': '關閉',
+                'theme_label': '淺色主題 / 深色主題', 'dark': '深色', 'light': '淺色',
+                'sounds': '聲音', 'music': '音樂', 'contact': '聯繫我們', 'terms_title': '條款與隱私',
+                'terms_text': '有關遊戲使用條款、隱私政策和數據使用的詳細信息將放置在此處。這是您的移動應用程序在法律上重要的一部分。目前用作佔位符文本。',
+                'victory_title': '恭喜您！', 'victory_sub': '別擔心，之後的更新將會添加更多規則（關卡）！',
+                'new_game': '開始新遊戲', 'lang_label': '語言選擇', 'on': '開啟', 'off': '關閉',
+                // Rules
+                'rule_1': "長度必須至少為 5 個字符。", 'rule_2': "必須包含至少 1 個大寫字母。",
+                'rule_3': "必須包含至少 1 個數字。", 'rule_4': "必須包含至少 1 個特殊字符。 (!@#$%^&*...)",
+                'rule_5': "最小長度必須是 10 個字符。", 'rule_6': "密碼中必須包含一個表情符號（Emoji）。",
+                'rule_7': "第一個字符必須是字母。", 'rule_8': "密碼中數字的總和必須是 45。",
+                'rule_9': "密碼中必須包含一個美國州的名稱。", 'rule_10': "密碼中必須包含一個羅馬數字。 (I, V, X, L, C, D, M)",
+                'rule_11': "密碼中的最後一個字符必須是數字。", 'rule_12': "羅馬數字的總和必須至少為 50。",
+                'rule_13': "密碼中必須包含元素週期表中的兩字母符號。", 'rule_14': "密碼中必須包含一個拉丁字母的連字字母。 (例如: æ, œ, ß)",
+                'rule_15': "密碼中必須包含一個閏年 (4 位數字)。", 'rule_16': "密碼中的所有元音都必須大寫。",
+                'rule_17': "您的密碼需要一些蛋白質。（必須包含一個蛋白質表情符號）", 'rule_18': "密碼中必須包含至少三個空格。",
+                'rule_19': "您的密碼必須以數字（位數）形式包含其長度。（例如，如果是 35 個字符，則必須包含 '35'）", 'rule_20': "密碼中必須包含圓周率的前 4 位數字。 (3141)",
+                'rule_21': "您的密碼必須包含問題的答案：(cos²(80°) + 5·sin²(80°) – 3) / cos(50°)。 (答案: cosec(20))", 'rule_22': "您的密碼長度必須是一個質數。",
+                'rule_23': "密碼中的任何字符都不能連續重複 3 次（例如：禁止 aaa）。", 'rule_24': "密碼中大寫字母的數量不能少於小寫字母的數量。（大寫 $\\ge$ 小寫）",
+                'rule_25': "密碼中數字的數量必須能被 3 整除。", 'rule_26': "密碼的中間字符或字符必須是字母。",
+                'rule_27': "您的密碼必須包含一個在土耳其語和德語中都存在的字母。（ö, Ö, ü, Ü）", 'rule_28': "密碼中不能包含大於 7 的數字。（即沒有 8 或 9）",
+                'rule_29': "密碼中偶數數字的總和必須大於奇數數字的總和。", 'rule_30': "密碼中必須包含用梵文寫成的梵語。（答案: संस्कृत)",
+            }
+        };
+
+        const LANG_OPTIONS = [
+            { code: 'tr', name: 'Türkçe' },
+            { code: 'en', name: 'English' },
+            { code: 'de', name: 'Deutsch' },
+            { code: 'fr', name: 'Français' },
+            { code: 'it', name: 'Italiano' },
+            { code: 'es', name: 'Español' },
+            { code: 'zh', name: '中文 (Chinese)' },
+        ];
+
+
+        // --- Yardımcı Fonksiyonlar ---
+        
+        /** Bir sesi çalar, seslerin etkin olup olmadığını kontrol eder. */
+        function playSound(soundKey) {
+            // Seslerin ayarlar menüsünde 'on' (Açık) olup olmadığını kontrol et
+            if (soundToggle.dataset.state !== 'on') return; 
+            
+            // Yeni bir Audio nesnesi oluşturarak her seferinde baştan çalmayı sağlar
+            const audio = new Audio(SOUND_PATHS[soundKey]);
+            audio.play().catch(e => {
+                // Ses oynatılırken hata olursa (örneğin kullanıcı etkileşimi olmadan) konsola logla
+                console.error("Sound playback failed (user interaction required or file not found):", SOUND_PATHS[soundKey], e);
+            });
+        }
+        
+        /** Arka plan müziğini kontrol eder */
+        function playBackgroundMusic() {
+            if (backgroundMusic && backgroundMusic.paused && musicToggle.dataset.state === 'on') {
+                backgroundMusic.play().catch(e => {
+                     // Genellikle kullanıcı etkileşimi olmadan otomatik oynatma hatası.
+                    console.warn("Müzik otomatik çalma hatası. Kullanıcı etkileşimi bekleniyor.", e);
+                });
+            }
+        }
+        
+        function pauseBackgroundMusic() {
+             if (backgroundMusic) {
+                backgroundMusic.pause();
+             }
+        }
+
+        /** Bir sayının asal olup olmadığını kontrol eder. */
+        function isPrime(num) {
+            if (num <= 1) return false;
+            for (let i = 2; i <= Math.sqrt(num); i++) {
+                if (num % i === 0) return false;
+            }
+            return true;
+        }
+
+        /** Bir yılın artık yıl olup olmadığını kontrol eder. */
+        function isLeapYear(year) {
+            return (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);
+        }
+
+        /** Metindeki tüm rakamların toplamını döndürür. */
+        function sumDigits(pwd) {
+            const digits = (pwd.match(/\d/g) || []).map(Number);
+            return digits.reduce((sum, digit) => sum + digit, 0);
+        }
+
+        /** Paroladaki Roman rakamlarını toplayıp toplamını döndürür (Basit bir yaklaşımla). */
+        function getRomanValue(pwd) {
+            // Yalnızca büyük Roman rakamlarını ve basit kombinasyonları (IV, IX vb.) kontrol eder.
+            const romanMap = { M: 1000, D: 500, C: 100, L: 50, X: 10, V: 5, I: 1 };
+            let total = 0;
+            let i = 0;
+            while (i < pwd.length) {
+                const char = pwd[i].toUpperCase();
+                
+                // İki karakterli çıkarma formlarını kontrol et
+                if (i + 1 < pwd.length) {
+                    const nextChar = pwd[i + 1].toUpperCase();
+                    const pair = char + nextChar;
+                    
+                    if (pair === "IV") { total += 4; i += 2; continue; }
+                    if (pair === "IX") { total += 9; i += 2; continue; }
+                    if (pair === "XL") { total += 40; i += 2; continue; }
+                    if (pair === "XC") { total += 90; i += 2; continue; }
+                    if (pair === "CD") { total += 400; i += 2; continue; }
+                    if (pair === "CM") { total += 900; i += 2; continue; }
+                }
+
+                // Tek karakterli değerleri topla
+                if (romanMap[char]) {
+                    total += romanMap[char];
+                }
+                i++;
+            }
+            return total;
+        }
+        
+        /** Unicode karakterleri de dahil olmak üzere, parolanın doğru karakter uzunluğunu döndürür. */
+        function getCharacterLength(pwd) {
+             return Array.from(pwd).length;
+        }
+
+        /** Belirli bir kuralın çevrilmiş metnini döndürür. */
+        function getRuleText(key) {
+            return translations[currentLang][key] || translations['tr'][key]; // Fallback to TR
+        }
+
+
+        /** Latin alfabesi ve Türkçe harfleri içeren regex. */
+        const ALL_LETTERS_REGEX = /[a-zA-ZçÇğĞıİöÖşŞüÜ]/;
+        const ALL_VOWELS_LOWER_REGEX = /[aeıiouöü]/g;
+        const US_STATES = ['Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California', 'Colorado', 'Connecticut', 'Delaware', 'Florida', 'Georgia', 'Hawaii', 'Idaho', 'Illinois', 'Indiana', 'Iowa', 'Kansas', 'Kentucky', 'Louisiana', 'Maine', 'Maryland', 'Massachusetts', 'Michigan', 'Minnesota', 'Mississippi', 'Missouri', 'Montana', 'Nebraska', 'Nevada', 'New Hampshire', 'New Jersey', 'New Mexico', 'New York', 'North Carolina', 'North Dakota', 'Ohio', 'Oklahoma', 'Oregon', 'Pennsylvania', 'Rhode Island', 'South Carolina', 'South Dakota', 'Tennessee', 'Texas', 'Utah', 'Vermont', 'Virginia', 'Washington', 'West Virginia', 'Wisconsin', 'Wyoming'];
+        const PERIODIC_SYMBOLS = ['H', 'He', 'Li', 'Be', 'B', 'C', 'N', 'O', 'F', 'Ne', 'Na', 'Mg', 'Al', 'Si', 'P', 'S', 'Cl', 'Ar', 'K', 'Ca', 'Sc', 'Ti', 'V', 'Cr', 'Mn', 'Fe', 'Co', 'Ni', 'Cu', 'Zn', 'Ga', 'Ge', 'As', 'Se', 'Br', 'Kr', 'Rb', 'Sr', 'Y', 'Zr', 'Nb', 'Mo', 'Tc', 'Ru', 'Rh', 'Pd', 'Ag', 'Cd', 'In', 'Sn', 'Sb', 'Te', 'I', 'Xe', 'Cs', 'Ba', 'La', 'Ce', 'Pr', 'Nd', 'Pm', 'Sm', 'Eu', 'Gd', 'Tb', 'Dy', 'Ho', 'Er', 'Tm', 'Yb', 'Lu', 'Hf', 'Ta', 'W', 'Re', 'Os', 'Ir', 'Pt', 'Au', 'Hg', 'Tl', 'Pb', 'Bi', 'Po', 'At', 'Rn', 'Fr', 'Ra', 'Ac', 'Th', 'Pa', 'U', 'Np', 'Pu', 'Am', 'Cm', 'Bk', 'Cf', 'Es', 'Fm', 'Md', 'No', 'Lr', 'Rf', 'Db', 'Sg', 'Bh', 'Hs', 'Mt', 'Ds', 'Rg', 'Cn', 'Nh', 'Fl', 'Mc', 'Lv', 'Ts', 'Og'];
+        const LIGATURES = ['æ', 'Æ', 'œ', 'Œ', 'ß', '&', 'ꝏ', 'ꜷ', 'ᵫ', 'ꜳ'];
+        const PROTEIN_EMOJIS = ['🥩', '🍗', '🦃', '🥚', '🐠', '🐟', '🥛', '🧀', '🥜', '🌰', '🍤', '🥓']; 
+        
+        // Tüm kurallar dizisi (Artık çeviri anahtarı (key) kullanıyor)
+        const ALL_RULES = [
+            { id: 1, key: 'rule_1', validator: (pwd) => getCharacterLength(pwd) >= 5 },
+            { id: 2, key: 'rule_2', validator: (pwd) => /[A-Z]/.test(pwd) },
+            { id: 3, key: 'rule_3', validator: (pwd) => /\d/.test(pwd) },
+            { id: 4, key: 'rule_4', validator: (pwd) => /[!@#$%^&*()_+{}:"<>?|[\]\\;'./,~-]/.test(pwd) },
+            { id: 5, key: 'rule_5', validator: (pwd) => getCharacterLength(pwd) >= 10 },
+            { id: 6, key: 'rule_6', validator: (pwd) => /\p{Extended_Pictographic}/u.test(pwd) },
+            { id: 7, key: 'rule_7', validator: (pwd) => {
+                const chars = Array.from(pwd);
+                return chars.length > 0 && ALL_LETTERS_REGEX.test(chars[0]);
+            }},
+            { id: 8, key: 'rule_8', validator: (pwd) => sumDigits(pwd) === 45 },
+            { id: 9, key: 'rule_9', validator: (pwd) => US_STATES.some(state => pwd.toLowerCase().includes(state.toLowerCase())) },
+            { id: 10, key: 'rule_10', validator: (pwd) => /[IVXLCDMivxlcdm]/.test(pwd) },
+            { id: 11, key: 'rule_11', validator: (pwd) => {
+                const chars = Array.from(pwd);
+                return chars.length > 0 && /\d/.test(chars.slice(-1)[0]);
+            }},
+            { id: 12, key: 'rule_12', validator: (pwd) => getRomanValue(pwd) >= 50 },
+            { id: 13, key: 'rule_13', validator: (pwd) => PERIODIC_SYMBOLS.filter(s => s.length === 2).some(symbol => pwd.includes(symbol)) },
+            { id: 14, key: 'rule_14', validator: (pwd) => LIGATURES.some(ligature => pwd.includes(ligature)) },
+            { id: 15, key: 'rule_15', validator: (pwd) => {
+                const years = (pwd.match(/\d{4}/g) || []).map(Number);
+                return years.some(year => isLeapYear(year));
+            }},
+            { id: 16, key: 'rule_16', validator: (pwd) => !ALL_VOWELS_LOWER_REGEX.test(pwd) },
+            { id: 17, key: 'rule_17', validator: (pwd) => PROTEIN_EMOJIS.some(emoji => pwd.includes(emoji)) },
+            { id: 18, key: 'rule_18', validator: (pwd) => (pwd.match(/ /g) || []).length >= 3 },
+            { id: 19, key: 'rule_19', validator: (pwd) => {
+                const charLength = getCharacterLength(pwd); 
+                return pwd.includes(charLength.toString());
+            }},
+            { id: 20, key: 'rule_20', validator: (pwd) => pwd.includes('3141') },
+            { id: 21, key: 'rule_21', validator: (pwd) => pwd.toLowerCase().includes('cosec(20)') || pwd.toLowerCase().includes('csc(20)') },
+            { id: 22, key: 'rule_22', validator: (pwd) => isPrime(getCharacterLength(pwd)) },
+            { id: 23, key: 'rule_23', validator: (pwd) => !/(.)\1{2}/.test(pwd) },
+            { id: 24, key: 'rule_24', validator: (pwd) => {
+                const uppercaseCount = (pwd.match(/[A-ZÇĞİÖŞÜ]/g) || []).length;
+                const lowercaseCount = (pwd.match(/[a-zçğıöşü]/g) || []).length;
+                return uppercaseCount >= lowercaseCount;
+            }},
+            { id: 25, key: 'rule_25', validator: (pwd) => (pwd.match(/\d/g) || []).length % 3 === 0 },
+            { id: 26, key: 'rule_26', validator: (pwd) => {
+                const chars = Array.from(pwd); // Unicode-aware karakter dizisi
+                const len = chars.length;
+                if (len === 0) return false;
+                const middleIndex = Math.floor(len / 2);
+                
+                if (len % 2 === 1) { // Tek uzunluk: tek karakter
+                    return ALL_LETTERS_REGEX.test(chars[middleIndex]);
+                } else { // Çift uzunluk: iki karakter
+                    return ALL_LETTERS_REGEX.test(chars[middleIndex - 1]) && 
+                           ALL_LETTERS_REGEX.test(chars[middleIndex]);
+                }
+            }},
+            { id: 27, key: 'rule_27', validator: (pwd) => /[öÖüÜ]/.test(pwd) },
+            { id: 28, key: 'rule_28', validator: (pwd) => !/[89]/.test(pwd) },
+            { id: 29, key: 'rule_29', validator: (pwd) => {
+                const digits = (pwd.match(/\d/g) || []).map(Number);
+                let evenSum = 0;
+                let oddSum = 0;
+                digits.forEach(d => d % 2 === 0 ? evenSum += d : oddSum += d);
+                return evenSum > oddSum;
+            }},
+            { id: 30, key: 'rule_30', validator: (pwd) => pwd.includes('संस्कृत') }
+        ];
+        
+        const TOTAL_RULES = ALL_RULES.length; // Toplam kural sayısı
+
+        // --- Dil Yönetimi ---
+        
+        /** Tüm statik UI metinlerini mevcut dile göre günceller. */
+        function updateUITexts() {
+            const lang = currentLang;
+
+            // HTML başlığını güncelle
+            document.title = translations[lang]['title'];
+            
+            // Textarea Placeholder'ı güncelle
+            passwordInput.placeholder = translations[lang]['placeholder'];
+
+            // Element ID'leri ve karşılık gelen çeviri anahtarları
+            for (const [id, key] of Object.entries(uiElements)) {
+                const element = document.getElementById(id);
+                if (element) {
+                    element.textContent = translations[lang][key] || translations['tr'][key];
+                }
+            }
+            
+            // Tema butonunu özel olarak güncelle
+            const currentTheme = htmlElement.classList.contains('dark') ? 'dark' : 'light';
+            themeToggle.textContent = translations[lang][currentTheme];
+
+            // Ses/Müzik butonlarını özel olarak güncelle
+            soundToggle.textContent = soundToggle.dataset.state === 'on' ? translations[lang]['on'] : translations[lang]['off'];
+            musicToggle.textContent = musicToggle.dataset.state === 'on' ? translations[lang]['on'] : translations[lang]['off'];
+
+            // Victory mesajının güncellenmesi:
+            // Basitlik için, tam mesajı yeniden oluşturma mantığını buraya ekleyelim:
+            let victoryTemplate = {
+                'tr': `Parolanız, **${TOTAL_RULES}/${TOTAL_RULES}** kuralın tamamına uyuyor! Oyunun ilk seviyesini başarıyla tamamladınız.`,
+                'en': `Your password complies with **${TOTAL_RULES}/${TOTAL_RULES}** rules! You have successfully completed the first level of the game.`,
+                'de': `Ihr Passwort erfüllt **${TOTAL_RULES}/${TOTAL_RULES}** Regeln! Sie haben das erste Level des Spiels erfolgreich abgeschlossen.`,
+                'fr': `Votre mot de passe respecte les **${TOTAL_RULES}/${TOTAL_RULES}** règles ! Vous avez terminé le premier niveau du jeu avec succès.`,
+                'it': `La tua password è conforme a **${TOTAL_RULES}/${TOTAL_RULES}** regole! Hai completato con successo il primo livello del gioco.`,
+                'es': `Tu contraseña cumple con **${TOTAL_RULES}/${TOTAL_RULES}** reglas. ¡Has completado con éxito el primer nivel del juego!`,
+                'zh': `您的密碼符合 **${TOTAL_RULES}/${TOTAL_RULES}** 條規則！您已成功完成遊戲的第一級。`,
+            }[lang];
+
+            document.getElementById('victory-message').innerHTML = victoryTemplate;
+
+            // Kural listesini yeniden çiz
+            checkPassword(passwordInput.value);
+        }
+
+        /** Kullanıcı dilini ayarlar ve arayüzü günceller. */
+        function setLanguage(newLang) {
+            if (translations[newLang]) {
+                currentLang = newLang;
+                localStorage.setItem('lang', newLang);
+                updateUITexts();
+                // Select elementini doğru değere ayarla
+                langSelect.value = newLang;
+                // HTML dil özelliğini güncelle
+                htmlElement.lang = newLang;
+            }
+        }
+
+        // --- Tema Yönetimi ---
+        function applyTheme(theme) {
+            const lang = currentLang;
+            const darkText = translations[lang]['dark'] || translations['tr']['dark'];
+            const lightText = translations[lang]['light'] || translations['tr']['light'];
+
+            if (theme === 'light') {
+                htmlElement.classList.remove('dark');
+                htmlElement.classList.add('light');
+                themeToggle.textContent = lightText;
+                themeToggle.classList.replace('bg-blue-600', 'bg-yellow-500');
+                themeToggle.classList.replace('hover:bg-blue-700', 'hover:bg-yellow-600');
+            } else { // default: dark
+                htmlElement.classList.remove('light');
+                htmlElement.classList.add('dark');
+                themeToggle.textContent = darkText;
+                themeToggle.classList.replace('bg-yellow-500', 'bg-blue-600');
+                themeToggle.classList.replace('hover:bg-yellow-600', 'hover:bg-blue-700');
+            }
+            localStorage.setItem('theme', theme);
+        }
+
+        function toggleTheme() {
+            const currentTheme = htmlElement.classList.contains('dark') ? 'dark' : 'light';
+            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            applyTheme(newTheme);
+        }
+
+        // --- Ses ve Müzik Yönetimi ---
+        function toggleState(button, onColor, offColor) {
+            playSound('click'); // Buton tıklama sesi
+            const lang = currentLang;
+            const onText = translations[lang]['on'] || translations['tr']['on'];
+            const offText = translations[lang]['off'] || translations['tr']['off'];
+
+            const currentState = button.dataset.state;
+            const newState = currentState === 'on' ? 'off' : 'on';
+            button.dataset.state = newState;
+            button.textContent = newState === 'on' ? onText : offText;
+            
+            if (newState === 'on') {
+                button.classList.remove(...offColor.split(' '));
+                button.classList.add(...onColor.split(' '));
+            } else {
+                button.classList.remove(...onColor.split(' '));
+                button.classList.add(...offColor.split(' '));
+            }
+
+            // Ses ayarını kaydet
+            if (button.id === 'sound-toggle') {
+                localStorage.setItem('soundsEnabled', newState === 'on' ? 'true' : 'false');
+            } else if (button.id === 'music-toggle') {
+                localStorage.setItem('musicEnabled', newState === 'on' ? 'true' : 'false');
+                if (newState === 'on') {
+                    playBackgroundMusic();
+                } else {
+                    pauseBackgroundMusic();
+                }
+            }
+        }
+        
+        function toggleSound() {
+            toggleState(soundToggle, 'bg-green-600 hover:bg-green-700', 'bg-red-600 hover:bg-red-700');
+        }
+        
+        function toggleMusic() {
+            toggleState(musicToggle, 'bg-green-600 hover:bg-green-700', 'bg-red-600 hover:bg-red-700');
+        }
+
+        // --- Oyun Sıfırlama ---
+        function resetGame() {
+            playSound('click'); // Sıfırlama tık sesi
+            passwordInput.value = "";
+            maxActiveRuleId = 1;
+            ruleStatuses = {};
+            lastPasswordValueLength = 0; // Parola uzunluğunu sıfırla
+            // Temiz bir başlangıç için tüm kuralları kontrol et (sadece 1. kuralı)
+            checkPassword(passwordInput.value); 
+            autoResizeTextarea(); // Yüksekliği sıfırla
+            // Modal'ları kapat
+            toggleModal(resetModal, false);
+            toggleModal(victoryModal, false);
+        }
+
+        // --- Modal Yönetimi ---
+        function toggleModal(modal, show) {
+            if (show) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            } else {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+        
+        /**
+         * Textarea'nın içeriğine göre yüksekliğini otomatik ayarlar.
+         */
+        function autoResizeTextarea() {
+            passwordInput.style.height = 'auto';
+            passwordInput.style.height = passwordInput.scrollHeight + 'px';
+        }
+
+        /**
+         * PAROLA KONTROL FONKSİYONU
+         * * Bu fonksiyon, parolanın durumunu kontrol eder, kural durumlarını günceller ve
+         * mevcut parolaya göre açılması gereken en yüksek kural ID'sini (maxActiveRuleId)
+         * yeniden hesaplar. Bu, yeni bir kural açıldığında, parolanın o kuralı zaten
+         * karşılıyor olması durumunda hemen yeşil yanmasını sağlar (Kullanıcının hatasını düzeltir).
+         */
+        function checkPassword(password) {
+            let satisfiedTotalRules = 0;
+            let nextMaxActiveRuleId = 1; // Başlangıç kuralı 1
+
+            // 1. Tüm kuralları (TOTAL_RULES'e kadar) kontrol et ve durumları kaydet.
+            for (let i = 0; i < TOTAL_RULES; i++) {
+                const rule = ALL_RULES[i];
+                const isSatisfied = rule.validator(password);
+                ruleStatuses[rule.id] = isSatisfied;
+
+                if (isSatisfied) {
+                    satisfiedTotalRules++;
+                    
+                    // Kuralın aktif olma mantığını yeniden hesapla.
+                    // Eğer mevcut kural başarılıysa ve ardışık olarak bu ID'ye ulaştıysak,
+                    // bir sonraki kuralın ID'sini ayarla.
+                    if (rule.id === nextMaxActiveRuleId) {
+                        nextMaxActiveRuleId = rule.id + 1;
+                    }
+                } else {
+                    // Bir kural başarısız olursa, sonraki hiçbir kuralı etkinleştiremeyiz.
+                    // nextMaxActiveRuleId, bu kuralın ID'si olarak kalır (Başarısız olan ilk kural).
+                    // Döngü devam eder, böylece tüm kural durumları (ruleStatuses) güncellenir.
+                }
+            }
+            
+            const oldMaxActiveRuleId = maxActiveRuleId;
+
+            // 2. maxActiveRuleId'yi güncelle ve ses çal.
+            // maxActiveRuleId, en son ardışık başarılı kuraldan sonraki ID'dir.
+            if (nextMaxActiveRuleId > oldMaxActiveRuleId) {
+                // Eğer yeni bir kural açıldıysa
+                maxActiveRuleId = nextMaxActiveRuleId;
+                playSound('unlock'); 
+            } else {
+                // Eğer kullanıcı bir kuralı bozarsa, maxActiveRuleId geri düşer.
+                maxActiveRuleId = nextMaxActiveRuleId;
+            }
+            
+            // 3. UI'ı güncel maxActiveRuleId ile çağır. 
+            // Böylece yeni açılan kuralın durumu (ruleStatuses[maxActiveRuleId-1]) hemen yansır.
+            const rulesToShow = ALL_RULES.slice(0, maxActiveRuleId);
+            updateUI(rulesToShow);
+
+            // 4. Zafer kontrolü
+            if (satisfiedTotalRules === TOTAL_RULES) {
+                 toggleModal(victoryModal, true);
+            } else {
+                 toggleModal(victoryModal, false); // Eğer daha önce açılmışsa kapat
+            }
+        }
+
+        /**
+         * Kural listesini DOM üzerinde günceller.
+         */
+        function updateUI(rules) {
+            // 1. Kuralları sırala: İhlal edilenler (false) önce, sonra ID'ye göre sırala.
+            const sortedRules = [...rules].sort((a, b) => {
+                const statusA = ruleStatuses[a.id];
+                const statusB = ruleStatuses[b.id];
+
+                if (!statusA && statusB) return -1;
+                if (statusA && !statusB) return 1;
+                
+                return a.id - b.id;
+            });
+            
+            // 2. DOM içeriğini temizle ve yeniden oluştur
+            rulesContainer.innerHTML = '';
+
+            sortedRules.forEach(rule => {
+                const isSatisfied = ruleStatuses[rule.id];
+                const ruleDiv = document.createElement('div');
+                ruleDiv.classList.add(
+                    'rule-item', 'p-3', 'sm:p-4', 'rounded-xl', 'text-white', 'font-medium',
+                    'shadow-lg', 'text-sm', 'sm:text-base', 'flex', 'items-center',
+                    'transition-colors', 'duration-500'
+                );
+
+                // Duruma göre renkleri belirle
+                const bgColor = isSatisfied 
+                    ? 'bg-green-700 hover:bg-green-600' // Başarılı: Koyu Yeşil
+                    : 'bg-red-700 hover:bg-red-600';     // Başarısız/Yeni: Koyu Kırmızı
+                
+                const ruleTextColor = 'text-white';
+
+                ruleDiv.classList.add(...bgColor.split(' '), ruleTextColor);
+
+                // Kural Numarası
+                const ruleNumber = document.createElement('span');
+                ruleNumber.classList.add('font-bold', 'mr-2', 'px-2', 'py-0.5', 'rounded-full', 'text-xs');
+                ruleNumber.textContent = `${rule.id}.`;
+                
+                // Kural durumuna göre numara arka planını ayarla (küçük bir daire)
+                ruleNumber.style.backgroundColor = isSatisfied ? '#10B981' : '#EF4444'; // Green-500 veya Red-500
+                
+                // Kural Metni: Çevrilmiş metni kullan
+                const ruleText = document.createElement('span');
+                ruleText.textContent = getRuleText(rule.key);
+
+                ruleDiv.appendChild(ruleNumber);
+                ruleDiv.appendChild(ruleText);
+                
+                rulesContainer.appendChild(ruleDiv);
+            });
+        }
+
+        // --- Olay Dinleyicileri ---
+        
+        // Karakter Yazma/Silme Sesleri
+        passwordInput.addEventListener('input', (e) => {
+            const currentValue = e.target.value;
+            const currentLength = getCharacterLength(currentValue);
+            
+            // Karakter Yazma/Silme Sesi Kontrolü
+            if (currentLength > lastPasswordValueLength) {
+                playSound('type'); // Karakter yazma sesi
+            } else if (currentLength < lastPasswordValueLength) {
+                playSound('delete'); // Karakter silme sesi
+            }
+            lastPasswordValueLength = currentLength; // Son uzunluğu güncelle
+
+            checkPassword(currentValue);
+            autoResizeTextarea(); // Yüksekliği otomatik ayarla
+        });
+
+        // Tık Sesleri için Genel Dinleyici Ekleme
+        function addClickSoundToButton(elementId) {
+            const element = document.getElementById(elementId);
+            if (element) {
+                element.addEventListener('click', () => playSound('click'));
+            }
+        }
+        
+        // Tık sesi eklenecek butonlar ve elementler
+        addClickSoundToButton('reset-button');
+        addClickSoundToButton('settings-button');
+        addClickSoundToButton('cancel-reset');
+        addClickSoundToButton('confirm-reset');
+        addClickSoundToButton('close-settings');
+        addClickSoundToButton('theme-toggle');
+        addClickSoundToButton('terms-button');
+        addClickSoundToButton('close-terms');
+        addClickSoundToButton('victory-button');
+        addClickSoundToButton('contact-button');
+
+
+        // Dil Seçimi Değişikliği (Tık sesi de içerir)
+        langSelect.addEventListener('change', (e) => {
+            playSound('click');
+            setLanguage(e.target.value);
+        });
+
+        // Ayarlar Modal'ı
+        settingsButton.addEventListener('click', () => toggleModal(settingsModal, true));
+        closeSettingsButton.addEventListener('click', () => toggleModal(settingsModal, false));
+        
+        // Tema Toggle
+        themeToggle.addEventListener('click', toggleTheme);
+        
+        // Ses/Müzik Toggle
+        soundToggle.addEventListener('click', toggleSound);
+        musicToggle.addEventListener('click', toggleMusic);
+
+        // Şartlar Modal'ı
+        termsButton.addEventListener('click', () => toggleModal(termsModal, true));
+        closeTermsButton.addEventListener('click', () => toggleModal(termsModal, false));
+        
+        // Sıfırlama Modal'ı
+        resetButton.addEventListener('click', () => toggleModal(resetModal, true));
+        document.getElementById('cancel-reset').addEventListener('click', () => toggleModal(resetModal, false));
+        document.getElementById('confirm-reset').addEventListener('click', resetGame);
+
+        /** Dil seçeneklerini select elementine yükler. */
+        function loadLanguageOptions() {
+            langSelect.innerHTML = ''; // Önceki seçenekleri temizle
+            LANG_OPTIONS.forEach(option => {
+                const opt = document.createElement('option');
+                opt.value = option.code;
+                opt.textContent = option.name;
+                langSelect.appendChild(opt);
+            });
+        }
+        
+        /** Ses ve Müzik ayarlarını localStorage'dan yükler ve uygular. */
+        function loadSoundSettings() {
+            const isSoundEnabled = localStorage.getItem('soundsEnabled');
+            const isMusicEnabled = localStorage.getItem('musicEnabled');
+            
+            // Ses Ayarı
+            if (isSoundEnabled === 'false') {
+                // Sadece UI'ı güncelle, sesi çalma (toggleState'in ses çalmasını engellemek için)
+                soundToggle.dataset.state = 'off';
+                soundToggle.classList.remove('bg-green-600', 'hover:bg-green-700');
+                soundToggle.classList.add('bg-red-600', 'hover:bg-red-700');
+            }
+
+            // Müzik Ayarı
+            if (backgroundMusic) {
+                 if (isMusicEnabled === 'false') {
+                    // UI'ı güncelle ve müziği durdur
+                    musicToggle.dataset.state = 'off';
+                    musicToggle.classList.remove('bg-green-600', 'hover:bg-green-700');
+                    musicToggle.classList.add('bg-red-600', 'hover:bg-red-700');
+                    backgroundMusic.pause();
+                } else {
+                    // UI'ı güncelle ve müziği çalmayı dene
+                    musicToggle.dataset.state = 'on';
+                    musicToggle.classList.remove('bg-red-600', 'hover:bg-red-700');
+                    musicToggle.classList.add('bg-green-600', 'hover:bg-green-700');
+                    // İlk yüklemede kullanıcı etkileşimi olmadığı için başarısız olabilir, 
+                    // bu yüzden herhangi bir click olayından sonra tetiklenmeye hazırdır.
+                    playBackgroundMusic(); 
+                }
+            }
+        }
+
+        // Sayfa yüklendiğinde
+        window.onload = () => {
+             // Müzik nesnesini oluştur ve döngüye ayarla
+            backgroundMusic = new Audio('sounds/background_music.mp3');
+            backgroundMusic.loop = true;
+            backgroundMusic.volume = 0.5; // Ses seviyesini varsayılan olarak biraz kıs
+
+            // Dil seçeneklerini yükle
+            loadLanguageOptions();
+            
+            // Kayıtlı dili ve temayı yükle
+            const savedLang = localStorage.getItem('lang') || 'tr';
+            setLanguage(savedLang); // Bu, updateUITexts'i çağırır
+            
+            const savedTheme = localStorage.getItem('theme') || 'dark';
+            applyTheme(savedTheme); // applyTheme, themeToggle metnini günceller
+
+            // Ses ve Müzik ayarlarını yükle
+            loadSoundSettings();
+
+            // Parola uzunluğunu başlangıçta ayarla
+            lastPasswordValueLength = getCharacterLength(passwordInput.value);
+
+            // Oyunu başlat ve input yüksekliğini ayarla (setLanguage zaten checkPassword'ı çağırır)
+            checkPassword(passwordInput.value);
+            autoResizeTextarea(); 
+        };
+    </script>
+</body>
+</html>
